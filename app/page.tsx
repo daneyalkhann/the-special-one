@@ -1,16 +1,143 @@
 "use client";
-import {useEffect,useState} from "react";
-const initial={title:"The Main Character ✨",subtitle:"Because today, the world revolves around you.",intro:"A little corner of the internet, made just to celebrate you. I hope this makes you smile.",final_message:"Keep being your wonderfully unforgettable self. You deserve all the happiness this world can hold. Happy Birthday! 💗",cover_url:"",cake_style:"🎂",songs:[{title:"I Like Me Better",artist:"Lauv",url:""},{title:"Birds of a Feather",artist:"Billie Eilish",url:""},{title:"Golden Hour",artist:"JVKE",url:""}],photos:[],notes:["A little reminder: you make ordinary days feel special. 💌","I hope this year brings you a hundred reasons to smile. ✨","Distance can't stop someone from wishing you the happiest birthday. 💗"]};
-export default function Home(){
- const [unlocked,setUnlocked]=useState(false),[pass,setPass]=useState(""),[error,setError]=useState(""),[c,setC]=useState<any>(initial),[opened,setOpened]=useState<number|null>(null),[wish,setWish]=useState(false);
- async function unlock(e:any){e.preventDefault();setError("");const r=await fetch("/api/unlock",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passcode:pass})});const d=await r.json();if(!r.ok){setError(d.error);return;}setUnlocked(true);}
- useEffect(()=>{if(unlocked)fetch("/api/content").then(r=>r.json()).then(d=>{if(d.content)setC({...initial,...d.content})}).catch(()=>{});},[unlocked]);
- if(!unlocked)return <main className="gate"><div className="gatecard"><div className="spark">✦　♡　✦</div><p className="eyebrow">A LITTLE SURPRISE AWAITS</p><h1>The Main Character <span>✨</span></h1><p>This birthday page is private. Enter your passcode to step inside.</p><form onSubmit={unlock}><input type="password" value={pass} onChange={e=>setPass(e.target.value)} placeholder="Enter passcode" required/><button>Unlock the surprise ♡</button></form>{error&&<small className="error">{error}</small>}<small className="footnote">Made with a little extra love, from a distance.</small></div></main>;
- return <main><nav><b>The Main Character <i>✦</i></b><div><a href="#memories">Memories</a><a href="#songs">Soundtrack</a><a href="#surprise">Surprise</a><a href="/admin">Edit page ↗</a></div></nav>
- <section className="hero"><div className="heroText"><p className="eyebrow">TODAY IS ALL ABOUT YOU</p><h1>{c.title}</h1><h2>{c.subtitle}</h2><p>{c.intro}</p><a className="pill" href="#surprise">Open your surprise ♡</a></div><div className="heroPhoto">{c.cover_url?<img src={c.cover_url}/>:<div className="cover"><strong>♡</strong><span>YOUR DAY<br/>YOUR MOMENT</span><i>✦</i></div>}</div><span className="scroll">SCROLL A LITTLE ↓</span></section>
- <section className="cakeSection" id="surprise"><p className="eyebrow">A BIRTHDAY MOMENT</p><h2>Make a little wish ✨</h2><p>Take a breath, make a wish, and tap the cake.</p><button className="cake" onClick={()=>setWish(!wish)}><span>🕯️</span>{c.cake_style||"🎂"}<small>{wish?"Wish sent into the universe ✨":"Tap to make a wish"}</small></button>{wish&&<p className="wish">May this year be softer, brighter, and full of beautiful surprises. 💗</p>}</section>
- <section className="memories" id="memories"><p className="eyebrow">LITTLE MOMENTS, BIG SMILES</p><h2>A gallery of you being you</h2><p>A few favourite snapshots, because some moments deserve their own little spotlight.</p><div className="photos">{c.photos?.length?c.photos.map((p:any,i:number)=><figure key={i}><img src={p.url}/><figcaption>{p.caption||"A moment worth keeping ♡"}</figcaption></figure>):<div className="empty">♡<br/><b>Your favourite photos will live here.</b><small>Add them from the private editing panel.</small></div>}</div></section>
- <section className="notes"><p className="eyebrow">OPEN WHEN YOU NEED A SMILE</p><h2>Little notes, just for you</h2><div className="notegrid">{c.notes?.map((n:string,i:number)=><button key={i} onClick={()=>setOpened(opened===i?null:i)}><span>✉</span><b>{opened===i?n:["A tiny reminder","A wish for you","Across the miles"][i%3]}</b><small>{opened===i?"♡":"Tap to open"}</small></button>)}</div></section>
- <section className="music" id="songs"><p className="eyebrow">YOUR BIRTHDAY SOUNDTRACK</p><h2>Press play & feel the moment</h2><p>Three songs for three little chapters. Add official listening links in the editor.</p><div className="songlist">{c.songs?.map((s:any,i:number)=><div className="song" key={i}><em>0{i+1}</em><div><b>{s.title}</b><small>{s.artist}</small></div>{s.url?<a href={s.url} target="_blank" rel="noreferrer">Listen ↗</a>:<small>Link coming soon</small>}</div>)}</div></section>
- <section className="final"><div><p className="eyebrow">ONE LAST THING…</p><span className="heart">♡</span><h2>Some people make the world feel a little brighter.</h2><p>{c.final_message}</p><i>With lots of good wishes, always ✨</i></div></section><footer>Made from miles away, with a whole lot of heart. ♡</footer></main>;
+import { useEffect, useState } from "react";
+
+const defaults = {
+  title: "The Main Character ✨",
+  subtitle: "Today is all about you.",
+  intro: "A little page made with lots of love, just for you.",
+  final_message: "Keep smiling, keep shining. You deserve all the happiness in the world. Happy Birthday! 💗",
+  cover_url: "",
+  photos: [] as { url: string; caption?: string }[],
+  notes: [
+    "You make ordinary days feel special. 💌",
+    "I hope this year gives you a hundred reasons to smile. ✨",
+    "Even from miles away, someone is wishing you the happiest birthday. 💗"
+  ],
+  songs: [
+    { title: "I Like Me Better", artist: "Lauv", url: "" },
+    { title: "Birds of a Feather", artist: "Billie Eilish", url: "" },
+    { title: "Golden Hour", artist: "JVKE", url: "" }
+  ]
+};
+
+export default function Home() {
+  const [unlocked, setUnlocked] = useState(false);
+  const [pass, setPass] = useState("");
+  const [error, setError] = useState("");
+  const [content, setContent] = useState<any>(defaults);
+  const [slide, setSlide] = useState(0);
+  const [note, setNote] = useState<number | null>(null);
+
+  async function unlock(e: any) {
+    e.preventDefault();
+    setError("");
+    try {
+      const response = await fetch("/api/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passcode: pass })
+      });
+      const data = await response.json();
+      if (!response.ok) { setError(data.error || "That code didn't work. Try again."); return; }
+      setUnlocked(true);
+    } catch { setError("Couldn't open the page. Please try again."); }
+  }
+
+  useEffect(() => {
+    if (!unlocked) return;
+    fetch("/api/content").then(r => r.json()).then(data => {
+      if (data.content) setContent({ ...defaults, ...data.content });
+    }).catch(() => {});
+  }, [unlocked]);
+
+  const photos = content.photos?.length
+    ? content.photos
+    : (content.cover_url ? [{ url: content.cover_url, caption: "A favourite moment ♡" }] : []);
+  useEffect(() => {
+    if (photos.length < 2) return;
+    const timer = setInterval(() => setSlide(current => (current + 1) % photos.length), 5000);
+    return () => clearInterval(timer);
+  }, [photos.length]);
+
+  if (!unlocked) return (
+    <main className="gate">
+      <div className="gatecard">
+        <div className="spark">✦　♡　✦</div>
+        <p className="eyebrow">A LITTLE SURPRISE AWAITS</p>
+        <h1>The Main Character ✨</h1>
+        <p>This little birthday page is private. Enter your passcode to step inside.</p>
+        <form onSubmit={unlock}>
+          <input type="password" value={pass} onChange={e => setPass(e.target.value)} placeholder="Enter passcode" required />
+          <button>Open your surprise ♡</button>
+        </form>
+        {error && <small className="error">{error}</small>}
+        <small className="footnote">Made with a little extra love, from a distance.</small>
+      </div>
+    </main>
+  );
+
+  return (
+    <main className="simplePage">
+      <header className="simpleHero">
+        <p className="eyebrow">A LITTLE PAGE, JUST FOR YOU</p>
+        <h1>{content.title}</h1>
+        <p>{content.subtitle}</p>
+        <span className="tinyHeart">♡</span>
+        <p className="intro">{content.intro}</p>
+      </header>
+
+      <section className="simpleSection" id="memories">
+        <p className="eyebrow">LITTLE MOMENTS</p>
+        <h2>Memories in pictures</h2>
+        {photos.length ? (
+          <div className="slideshow">
+            <button className="slideArrow" onClick={() => setSlide((slide - 1 + photos.length) % photos.length)} aria-label="Previous photo">‹</button>
+            <figure className="slideFrame">
+              <img src={photos[slide % photos.length].url} alt={photos[slide % photos.length].caption || "Birthday memory"} />
+              <figcaption>{photos[slide % photos.length].caption || "A moment worth keeping ♡"}</figcaption>
+            </figure>
+            <button className="slideArrow" onClick={() => setSlide((slide + 1) % photos.length)} aria-label="Next photo">›</button>
+          </div>
+        ) : <div className="empty">♡<br/><b>Your photos will appear here.</b><small>Add them in the private editor.</small></div>}
+        {photos.length > 1 && <div className="dots">{photos.map((_: any, i: number) => <button key={i} className={i === slide ? "dot active" : "dot"} onClick={() => setSlide(i)} aria-label={"Go to photo " + (i + 1)} />)}</div>}
+        {photos.length > 1 && <small className="hint">Photos change automatically — or use the arrows.</small>}
+      </section>
+
+      <section className="simpleSection soft" id="messages">
+        <p className="eyebrow">A FEW WORDS FOR YOU</p>
+        <h2>Open a little message 💌</h2>
+        <div className="messageCards">
+          {content.notes?.map((message: string, i: number) => (
+            <button className="messageCard" key={i} onClick={() => setNote(note === i ? null : i)}>
+              <span>✉</span><b>{note === i ? message : ["A little reminder", "A birthday wish", "A note from afar"][i % 3]}</b>
+              <small>{note === i ? "♡" : "Tap to open"}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="simpleSection" id="music">
+        <p className="eyebrow">PRESS PLAY</p>
+        <h2>Your little soundtrack 🎵</h2>
+        <div className="simpleSongs">
+          {content.songs?.map((song: any, i: number) => (
+            <div className="simpleSong" key={i}>
+              <span>0{i + 1}</span><div><b>{song.title}</b><small>{song.artist}</small></div>
+              {song.url ? <a href={song.url} target="_blank" rel="noreferrer">Listen ↗</a> : <small>Add link in editor</small>}
+            </div>
+          ))}
+        </div>
+        <p className="hint">Tap a song to listen. Your browser may open its music app.</p>
+      </section>
+
+      <section className="simpleEnding">
+        <span>🎂</span>
+        <p className="eyebrow">ONE LAST WISH</p>
+        <h2>Keep being wonderfully you.</h2>
+        <p>{content.final_message}</p>
+        <i>With lots of love ♡</i>
+      </section>
+      <footer className="simpleFooter">The Main Character ✨</footer>
+    </main>
+  );
 }
